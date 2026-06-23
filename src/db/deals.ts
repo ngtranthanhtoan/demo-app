@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { env } from 'cloudflare:workers'
+import { dollarsToCents } from '../lib/format'
 
 export type DealStage = 'lead' | 'qualified' | 'proposal' | 'won' | 'lost'
 export const DEAL_STAGES: DealStage[] = ['lead', 'qualified', 'proposal', 'won', 'lost']
@@ -34,12 +35,11 @@ function normalize(input: Partial<DealInput> & Record<string, unknown>) {
   const stage = DEAL_STAGES.includes(input?.stage as DealStage)
     ? (input.stage as DealStage)
     : 'lead'
-  const rawAmount = Number(input?.amount ?? 0)
   return {
     title: String(input?.title ?? '').trim(),
     company_id: input?.company_id ? Number(input.company_id) : null,
     contact_id: input?.contact_id ? Number(input.contact_id) : null,
-    amount: Number.isFinite(rawAmount) ? Math.round(rawAmount * 100) : 0,
+    amount: dollarsToCents(Number(input?.amount ?? 0)),
     stage,
     notes: String(input?.notes ?? '').trim(),
   }
