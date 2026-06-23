@@ -3,13 +3,21 @@ import { useState } from 'react'
 import ContactForm from '../../components/ContactForm'
 import { StatusBadge } from './index'
 import { deleteContact, getContact, updateContact, type ContactInput } from '../../db/contacts'
+import {
+  ACTIVITY_TYPES,
+  createActivity,
+  listActivitiesForContact,
+  type ActivityType,
+} from '../../db/activities'
 
 export const Route = createFileRoute('/contacts/$id')({
   component: ContactDetail,
   loader: async ({ params }) => {
-    const contact = await getContact({ data: Number(params.id) })
+    const id = Number(params.id)
+    const contact = await getContact({ data: id })
     if (!contact) throw notFound()
-    return { contact }
+    const activities = await listActivitiesForContact({ data: id })
+    return { contact, activities }
   },
   notFoundComponent: () => (
     <main className="page-wrap px-4 py-16 text-center">
@@ -20,7 +28,7 @@ export const Route = createFileRoute('/contacts/$id')({
 })
 
 function ContactDetail() {
-  const { contact } = Route.useLoaderData()
+  const { contact, activities } = Route.useLoaderData()
   const navigate = useNavigate()
   const router = useRouter()
   const [editing, setEditing] = useState(false)
@@ -104,6 +112,87 @@ function ContactDetail() {
           </div>
         )}
       </section>
+
+      <ActivityLog contactId={contact.id} activities={activities} />
     </main>
+  )
+}
+
+function ActivityLog({
+  contactId,
+  activities,
+}: {
+  contactId: number
+  activities: { id: number; type: string; body: string; created_at: string }[]
+}) {
+  const router = useRouter()
+  const [type, setType] = useState<ActivityType>('note')
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    if (!body.trim()) return
+    setBusy(true)
+    try {
+      await createActivity({ data: { contact_id: contactId, type, body } })
+      setBody('')
+      setType('note')
+      await router.invalidate()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="island-shell mt-6 rounded-2xl p-6">
+      <h2 className="mb-4 text-lg font-semibold text-[var(--sea-ink)]">Activity</h2>
+      <form onSubmit={add} className="mb-5 grid gap-3">
+        <div className="flex gap-3">
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value as ActivityType)}
+            className="rounded-xl border border-[var(--line)] bg-white/60 px-3 py-2 text-sm capitalize outline-none"
+          >
+            {ACTIVITY_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <input
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Log a note, call, email…"
+            className="flex-1 rounded-xl border border-[var(--line)] bg-white/60 px-3 py-2 text-sm outline-none focus:border-[rgba(50,143,151,0.6)]"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded-full bg-[var(--lagoon-deep)] px-4 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+          >
+            {busy ? 'Adding…' : 'Add'}
+          </button>
+        </div>
+      </form>
+
+      {activities.length === 0 ? (
+        <p className="text-sm text-[var(--sea-ink-soft)]">No activity yet.</p>
+      ) : (
+        <ul className="m-0 grid list-none gap-3 p-0">
+          {activities.map((a) => (
+            <li key={a.id} className="border-b border-[var(--line)] pb-3 last:border-0 last:pb-0">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-[rgba(79,184,178,0.18)] px-2 py-0.5 text-xs font-semibold capitalize text-[var(--lagoon-deep)]">
+                  {a.type}
+                </span>
+                <span className="text-xs text-[var(--sea-ink-soft)]">{a.created_at}</span>
+              </div>
+              <p className="m-0 mt-1 text-sm text-[var(--sea-ink)]">{a.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
