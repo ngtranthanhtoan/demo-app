@@ -45,6 +45,6 @@ curl -s -o /dev/null -w "%{http_code}\n" https://demo-app.jeditech-cloudflare.wo
 | 1 | Deploy walking skeleton to Cloudflare, HTTP 200 | ✅ |
 | 2 | D1 schema + data layer (contacts) | ✅ |
 | 3 | Contacts CRUD UI (list/create/detail/edit/delete) | ✅ |
-| 4 | Companies, deals/pipeline + relationships | |
+| 4 | Companies, deals/pipeline + relationships | ✅ |
 | 5 | Activities/notes + dashboard | |
 | 6 | Auth + final verify + deploy | |

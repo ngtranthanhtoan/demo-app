@@ -37,6 +37,20 @@ export default function Header() {
           >
             Contacts
           </Link>
+          <Link
+            to="/companies"
+            className="nav-link"
+            activeProps={{ className: 'nav-link is-active' }}
+          >
+            Companies
+          </Link>
+          <Link
+            to="/deals"
+            className="nav-link"
+            activeProps={{ className: 'nav-link is-active' }}
+          >
+            Pipeline
+          </Link>
           <a
             href="https://tanstack.com/start/latest/docs/framework/react/overview"
             className="nav-link"
