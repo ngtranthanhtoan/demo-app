@@ -23,11 +23,18 @@ npm test             # vitest
 
 ## Deploy (Cloudflare Workers)
 
-Requires `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` in the environment.
+Requires `CLOUDFLARE_API_TOKEN` (with **Workers** + **D1 Edit**) + `CLOUDFLARE_ACCOUNT_ID`.
 
 ```bash
-npm run deploy       # vite build && wrangler deploy
+npm run deploy             # vite build && wrangler deploy (worker only)
+
+# Full one-pass deploy incl. remote D1 provisioning + migrations (+ optional seed):
+bash scripts/deploy.sh --seed
 ```
+
+`scripts/deploy.sh` ensures the D1 database exists, writes its id into
+`wrangler.jsonc`, applies all migrations `--remote`, deploys, optionally seeds
+sample data, then HTTP-verifies the live routes.
 
 ## Verify (no browser automation needed)
 
