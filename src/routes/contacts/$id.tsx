@@ -1,198 +1,93 @@
-import { createFileRoute, Link, useNavigate, useRouter, notFound } from '@tanstack/react-router'
-import { useState } from 'react'
-import ContactForm from '../../components/ContactForm'
-import { StatusBadge } from './index'
-import { deleteContact, getContact, updateContact, type ContactInput } from '../../db/contacts'
-import {
-  ACTIVITY_TYPES,
-  createActivity,
-  listActivitiesForContact,
-  type ActivityType,
-} from '../../db/activities'
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { dbGetContact, dbDeleteContact } from "../../db/contacts";
 
-export const Route = createFileRoute('/contacts/$id')({
+const getContact = createServerFn({ method: "GET" })
+  .validator((d: { id: number }) => d)
+  .handler(async ({ data }) => {
+    const contact = await dbGetContact(data.id);
+    if (!contact) throw new Error("Contact not found");
+    return contact;
+  });
+
+const deleteContact = createServerFn({ method: "POST" })
+  .validator((d: { id: number }) => d)
+  .handler(async ({ data }) => {
+    await dbDeleteContact(data.id);
+  });
+
+export const Route = createFileRoute("/contacts/$id")({
+  loader: ({ params }) => getContact({ data: { id: Number(params.id) } }),
   component: ContactDetail,
-  loader: async ({ params }) => {
-    const id = Number(params.id)
-    const contact = await getContact({ data: id })
-    if (!contact) throw notFound()
-    const activities = await listActivitiesForContact({ data: id })
-    return { contact, activities }
-  },
-  notFoundComponent: () => (
-    <main className="page-wrap px-4 py-16 text-center">
-      <p className="text-[var(--sea-ink-soft)]">Contact not found.</p>
-      <Link to="/contacts" className="text-[var(--lagoon-deep)]">← Back to contacts</Link>
-    </main>
-  ),
-})
+});
+
+const STATUS_STYLES: Record<string, string> = {
+  lead: "bg-yellow-100 text-yellow-800",
+  active: "bg-green-100 text-green-800",
+  inactive: "bg-gray-100 text-gray-600",
+};
 
 function ContactDetail() {
-  const { contact, activities } = Route.useLoaderData()
-  const navigate = useNavigate()
-  const router = useRouter()
-  const [editing, setEditing] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const contact = Route.useLoaderData();
+  const router = useRouter();
 
-  async function save(data: ContactInput) {
-    setBusy(true)
-    try {
-      await updateContact({ data: { ...data, id: contact.id } })
-      await router.invalidate()
-      setEditing(false)
-    } finally {
-      setBusy(false)
-    }
+  async function handleDelete() {
+    if (!confirm(`Delete ${contact.first_name} ${contact.last_name}?`)) return;
+    await deleteContact({ data: { id: contact.id } });
+    await router.invalidate();
+    router.navigate({ to: "/contacts" });
   }
-
-  async function remove() {
-    if (!confirm(`Delete ${contact.first_name} ${contact.last_name}?`)) return
-    setBusy(true)
-    try {
-      await deleteContact({ data: contact.id })
-      await router.invalidate()
-      navigate({ to: '/contacts' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const field = (label: string, value: string) => (
-    <div>
-      <div className="text-xs font-semibold uppercase tracking-wide text-[var(--sea-ink-soft)]">{label}</div>
-      <div className="text-sm text-[var(--sea-ink)]">{value || '—'}</div>
-    </div>
-  )
 
   return (
-    <main className="page-wrap px-4 pb-12 pt-10">
-      <Link to="/contacts" className="text-sm text-[var(--sea-ink-soft)] no-underline hover:underline">
-        ← Back to contacts
-      </Link>
-
-      <div className="mb-6 mt-2 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="display-title text-3xl font-bold text-[var(--sea-ink)]">
-            {contact.first_name} {contact.last_name}
-          </h1>
-          <StatusBadge status={contact.status} />
-        </div>
-        {!editing && (
-          <div className="flex gap-2">
-            <button
-              onClick={() => setEditing(true)}
-              className="rounded-full border border-[rgba(50,143,151,0.3)] bg-[rgba(79,184,178,0.14)] px-4 py-2 text-sm font-semibold text-[var(--lagoon-deep)] transition hover:-translate-y-0.5"
-            >
-              Edit
-            </button>
-            <button
-              onClick={remove}
-              disabled={busy}
-              className="rounded-full border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:-translate-y-0.5 disabled:opacity-60"
-            >
-              Delete
-            </button>
-          </div>
-        )}
+    <div className="max-w-lg">
+      <div className="flex items-center gap-3 mb-6">
+        <Link to="/contacts" className="text-sm text-gray-500 hover:text-blue-600">
+          ← Contacts
+        </Link>
       </div>
 
-      <section className="island-shell rounded-2xl p-6 sm:p-8">
-        {editing ? (
-          <ContactForm initial={contact} submitLabel="Save changes" onSubmit={save} busy={busy} />
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2">
-            {field('Company', contact.company)}
-            {field('Title', contact.title)}
-            {field('Email', contact.email)}
-            {field('Phone', contact.phone)}
-            <div className="sm:col-span-2">{field('Notes', contact.notes)}</div>
-            <div className="sm:col-span-2 text-xs text-[var(--sea-ink-soft)]">
-              Added {contact.created_at} · Updated {contact.updated_at}
-            </div>
+      <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <h1 className="text-2xl font-bold">
+              {contact.first_name} {contact.last_name}
+            </h1>
+            {contact.title && (
+              <p className="text-gray-500 text-sm mt-0.5">{contact.title}</p>
+            )}
           </div>
-        )}
-      </section>
-
-      <ActivityLog contactId={contact.id} activities={activities} />
-    </main>
-  )
-}
-
-function ActivityLog({
-  contactId,
-  activities,
-}: {
-  contactId: number
-  activities: { id: number; type: string; body: string; created_at: string }[]
-}) {
-  const router = useRouter()
-  const [type, setType] = useState<ActivityType>('note')
-  const [body, setBody] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    if (!body.trim()) return
-    setBusy(true)
-    try {
-      await createActivity({ data: { contact_id: contactId, type, body } })
-      setBody('')
-      setType('note')
-      await router.invalidate()
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section className="island-shell mt-6 rounded-2xl p-6">
-      <h2 className="mb-4 text-lg font-semibold text-[var(--sea-ink)]">Activity</h2>
-      <form onSubmit={add} className="mb-5 grid gap-3">
-        <div className="flex gap-3">
-          <select
-            value={type}
-            onChange={(e) => setType(e.target.value as ActivityType)}
-            className="rounded-xl border border-[var(--line)] bg-white/60 px-3 py-2 text-sm capitalize outline-none"
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${STATUS_STYLES[contact.status]}`}
           >
-            {ACTIVITY_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <input
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Log a note, call, email…"
-            className="flex-1 rounded-xl border border-[var(--line)] bg-white/60 px-3 py-2 text-sm outline-none focus:border-[rgba(50,143,151,0.6)]"
-          />
+            {contact.status}
+          </span>
+        </div>
+
+        <dl className="space-y-3 text-sm">
+          <Row label="Email" value={contact.email} />
+          <Row label="Phone" value={contact.phone || "—"} />
+          <Row label="Company" value={contact.company || "—"} />
+          <Row label="Added" value={new Date(contact.created_at).toLocaleDateString()} />
+        </dl>
+
+        <div className="mt-6 pt-4 border-t border-gray-100">
           <button
-            type="submit"
-            disabled={busy}
-            className="rounded-full bg-[var(--lagoon-deep)] px-4 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+            onClick={handleDelete}
+            className="text-sm text-red-500 hover:text-red-700 font-medium"
           >
-            {busy ? 'Adding…' : 'Add'}
+            Delete Contact
           </button>
         </div>
-      </form>
+      </div>
+    </div>
+  );
+}
 
-      {activities.length === 0 ? (
-        <p className="text-sm text-[var(--sea-ink-soft)]">No activity yet.</p>
-      ) : (
-        <ul className="m-0 grid list-none gap-3 p-0">
-          {activities.map((a) => (
-            <li key={a.id} className="border-b border-[var(--line)] pb-3 last:border-0 last:pb-0">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[rgba(79,184,178,0.18)] px-2 py-0.5 text-xs font-semibold capitalize text-[var(--lagoon-deep)]">
-                  {a.type}
-                </span>
-                <span className="text-xs text-[var(--sea-ink-soft)]">{a.created_at}</span>
-              </div>
-              <p className="m-0 mt-1 text-sm text-[var(--sea-ink)]">{a.body}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-4">
+      <dt className="w-24 text-gray-500 shrink-0">{label}</dt>
+      <dd className="text-gray-900">{value}</dd>
+    </div>
+  );
 }

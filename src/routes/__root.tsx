@@ -1,61 +1,43 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-import Footer from '../components/Footer'
-import Header from '../components/Header'
-
-import appCss from '../styles.css?url'
-
-const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getItem('theme');var mode=(stored==='light'||stored==='dark'||stored==='auto')?stored:'auto';var prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='auto'?(prefersDark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);if(mode==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',mode)}root.style.colorScheme=resolved;}catch(e){}})();`
+import {
+  createRootRoute,
+  Link,
+  Outlet,
+} from "@tanstack/react-router";
+import { HeadContent, Scripts } from "@tanstack/react-start";
+import "../styles.css";
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
-      {
-        charSet: 'utf-8',
-      },
-      {
-        name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
-      },
-      {
-        title: 'TanStack Start Starter',
-      },
-    ],
-    links: [
-      {
-        rel: 'stylesheet',
-        href: appCss,
-      },
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "Demo CRM" },
     ],
   }),
-  shellComponent: RootDocument,
-})
+  component: Root,
+});
 
-function RootDocument({ children }: { children: React.ReactNode }) {
+function Root() {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
-      <body className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)]">
-        <Header />
-        {children}
-        <Footer />
-        <TanStackDevtools
-          config={{
-            position: 'bottom-right',
-          }}
-          plugins={[
-            {
-              name: 'Tanstack Router',
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-          ]}
-        />
+      <body className="bg-gray-50 min-h-screen text-gray-900">
+        <nav className="bg-white border-b border-gray-200 px-6 py-3 flex gap-6 items-center">
+          <span className="font-bold text-blue-600 text-lg tracking-tight">Demo CRM</span>
+          <Link to="/" className="text-sm text-gray-600 hover:text-blue-600 [&.active]:text-blue-600 [&.active]:font-semibold">
+            Dashboard
+          </Link>
+          <Link to="/contacts" className="text-sm text-gray-600 hover:text-blue-600 [&.active]:text-blue-600 [&.active]:font-semibold">
+            Contacts
+          </Link>
+        </nav>
+        <main className="max-w-5xl mx-auto px-4 py-8">
+          <Outlet />
+        </main>
         <Scripts />
       </body>
     </html>
-  )
+  );
 }

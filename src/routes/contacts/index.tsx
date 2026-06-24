@@ -1,125 +1,96 @@
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import { listContacts, seedContacts, type Contact, type ContactStatus } from '../../db/contacts'
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { dbListContacts, dbDeleteContact } from "../../db/contacts";
 
-export const Route = createFileRoute('/contacts/')({
-  component: ContactsList,
-  loader: async () => ({ contacts: await listContacts() }),
-})
+const listContacts = createServerFn({ method: "GET" }).handler(() =>
+  dbListContacts()
+);
 
-const STATUS_STYLE: Record<ContactStatus, string> = {
-  lead: 'bg-amber-100 text-amber-800 border-amber-200',
-  active: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  inactive: 'bg-slate-100 text-slate-600 border-slate-200',
-}
+const deleteContact = createServerFn({ method: "POST" })
+  .validator((d: { id: number }) => d)
+  .handler(async ({ data }) => {
+    await dbDeleteContact(data.id);
+  });
 
-export function StatusBadge({ status }: { status: ContactStatus }) {
-  return (
-    <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_STYLE[status] ?? STATUS_STYLE.lead}`}>
-      {status}
-    </span>
-  )
-}
+export const Route = createFileRoute("/contacts/")({
+  loader: () => listContacts(),
+  component: ContactList,
+});
 
-function ContactsList() {
-  const { contacts } = Route.useLoaderData()
-  const router = useRouter()
-  const [q, setQ] = useState('')
-  const [status, setStatus] = useState<'all' | ContactStatus>('all')
-  const [seeding, setSeeding] = useState(false)
+const STATUS_STYLES: Record<string, string> = {
+  lead: "bg-yellow-100 text-yellow-800",
+  active: "bg-green-100 text-green-800",
+  inactive: "bg-gray-100 text-gray-600",
+};
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return (contacts as Contact[]).filter((c) => {
-      if (status !== 'all' && c.status !== status) return false
-      if (!needle) return true
-      return [c.first_name, c.last_name, c.email, c.company, c.title]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle)
-    })
-  }, [contacts, q, status])
+function ContactList() {
+  const contacts = Route.useLoaderData();
+  const router = useRouter();
 
-  async function seed() {
-    setSeeding(true)
-    try {
-      await seedContacts()
-      await router.invalidate()
-    } finally {
-      setSeeding(false)
-    }
+  async function handleDelete(id: number, name: string) {
+    if (!confirm(`Delete ${name}?`)) return;
+    await deleteContact({ data: { id } });
+    await router.invalidate();
   }
 
   return (
-    <main className="page-wrap px-4 pb-12 pt-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="island-kicker mb-1">CRM</p>
-          <h1 className="display-title text-3xl font-bold text-[var(--sea-ink)] sm:text-4xl">Contacts</h1>
-        </div>
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold">Contacts</h1>
         <Link
           to="/contacts/new"
-          className="rounded-full bg-[var(--lagoon-deep)] px-5 py-2.5 text-sm font-semibold text-white no-underline transition hover:-translate-y-0.5"
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700"
         >
-          + New contact
+          + New Contact
         </Link>
       </div>
 
-      <div className="island-shell mb-5 flex flex-wrap items-center gap-3 rounded-2xl p-4">
-        <input
-          placeholder="Search name, email, company…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className="min-w-[220px] flex-1 rounded-xl border border-[var(--line)] bg-white/60 px-3 py-2 text-sm outline-none focus:border-[rgba(50,143,151,0.6)]"
-        />
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value as 'all' | ContactStatus)}
-          className="rounded-xl border border-[var(--line)] bg-white/60 px-3 py-2 text-sm outline-none"
-        >
-          <option value="all">All statuses</option>
-          <option value="lead">Lead</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-        <span className="text-sm text-[var(--sea-ink-soft)]">{filtered.length} shown</span>
-      </div>
-
       {contacts.length === 0 ? (
-        <div className="island-shell rounded-2xl p-10 text-center">
-          <p className="mb-4 text-[var(--sea-ink-soft)]">No contacts yet.</p>
-          <button
-            onClick={seed}
-            disabled={seeding}
-            className="rounded-full border border-[rgba(50,143,151,0.3)] bg-[rgba(79,184,178,0.14)] px-5 py-2.5 text-sm font-semibold text-[var(--lagoon-deep)] transition hover:-translate-y-0.5 disabled:opacity-60"
-          >
-            {seeding ? 'Seeding…' : 'Load sample contacts'}
-          </button>
-        </div>
+        <p className="text-gray-500">No contacts yet.</p>
       ) : (
-        <div className="island-shell overflow-hidden rounded-2xl">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-[var(--line)] text-left text-xs uppercase tracking-wide text-[var(--sea-ink-soft)]">
-                <th className="px-4 py-3 font-semibold">Name</th>
-                <th className="hidden px-4 py-3 font-semibold sm:table-cell">Company</th>
-                <th className="hidden px-4 py-3 font-semibold md:table-cell">Email</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">Name</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">Email</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">Company</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">Title</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">Status</th>
+                <th className="px-4 py-3"></th>
               </tr>
             </thead>
-            <tbody>
-              {filtered.map((c) => (
-                <tr key={c.id} className="border-b border-[var(--line)] last:border-0 transition hover:bg-[var(--link-bg-hover)]">
-                  <td className="px-4 py-3">
-                    <Link to="/contacts/$id" params={{ id: String(c.id) }} className="font-semibold text-[var(--sea-ink)] no-underline hover:underline">
+            <tbody className="divide-y divide-gray-100">
+              {contacts.map((c) => (
+                <tr key={c.id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 font-medium">
+                    <Link
+                      to="/contacts/$id"
+                      params={{ id: String(c.id) }}
+                      className="text-blue-600 hover:underline"
+                    >
                       {c.first_name} {c.last_name}
                     </Link>
-                    {c.title && <div className="text-xs text-[var(--sea-ink-soft)]">{c.title}</div>}
                   </td>
-                  <td className="hidden px-4 py-3 text-[var(--sea-ink-soft)] sm:table-cell">{c.company || '—'}</td>
-                  <td className="hidden px-4 py-3 text-[var(--sea-ink-soft)] md:table-cell">{c.email || '—'}</td>
+                  <td className="px-4 py-3 text-gray-600">{c.email}</td>
+                  <td className="px-4 py-3 text-gray-600">{c.company}</td>
+                  <td className="px-4 py-3 text-gray-600">{c.title}</td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={c.status} />
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_STYLES[c.status]}`}
+                    >
+                      {c.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      onClick={() =>
+                        handleDelete(c.id, `${c.first_name} ${c.last_name}`)
+                      }
+                      className="text-red-500 hover:text-red-700 text-xs font-medium"
+                    >
+                      Delete
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -127,6 +98,6 @@ function ContactsList() {
           </table>
         </div>
       )}
-    </main>
-  )
+    </div>
+  );
 }
