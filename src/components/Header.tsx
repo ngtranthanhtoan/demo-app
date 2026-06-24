@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import ThemeToggle from './ThemeToggle'
+import { Settings } from 'lucide-react'
 
 export default function Header() {
   return (
@@ -99,6 +100,17 @@ export default function Header() {
           </a>
 
           <ThemeToggle />
+
+          {/* Settings icon link */}
+          <Link
+            to="/settings"
+            aria-label="Settings"
+            title="Settings"
+            className="rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+            activeProps={{ className: 'rounded-xl p-2 text-[var(--sea-ink)] bg-[var(--link-bg-hover)]' }}
+          >
+            <Settings size={22} aria-hidden="true" />
+          </Link>
         </div>
       </nav>
     </header>
