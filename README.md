@@ -54,4 +54,4 @@ curl -s -o /dev/null -w "%{http_code}\n" https://demo-app.jeditech-cloudflare.wo
 | 3 | Contacts CRUD UI (list/create/detail/edit/delete) | ✅ |
 | 4 | Companies, deals/pipeline + relationships | ✅ |
 | 5 | Activities/notes + dashboard | ✅ |
-| 6 | Auth + final verify + deploy | |
+| 6 | Production deploy: remote D1 + migrations + seed, live HTTP-verified | ✅ |

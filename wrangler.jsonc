@@ -18,7 +18,7 @@
 		{
 			"binding": "DB",
 			"database_name": "demo-app-db",
-			"database_id": "local-dev-placeholder",
+			"database_id": "9f82523f-312d-4eca-bdd6-255fdd87e88e",
 			"migrations_dir": "migrations"
 		}
 	]
